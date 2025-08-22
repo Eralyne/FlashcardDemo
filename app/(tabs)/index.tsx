@@ -1,75 +1,110 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import FlashCard from '@/components/FlashCard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+interface FlashCardType {
+  id: number;
+  front: string;
+  back: string;
+}
 
 export default function HomeScreen() {
+  const [questionText, onChangeQuestionText] = useState('');
+  const [answerText, onChangeAnswerText] = useState('');
+  const [flashCards, setFlashCards] = useState<FlashCardType[]>([]);
+
+  useEffect(() => {
+    AsyncStorage.getItem('flashCards').then(value => {
+      if (value) {
+        setFlashCards(JSON.parse(value));
+      }
+    });
+  }, []);
+
+  const addFlashCard = async () => {
+    if (questionText === '' || answerText === '') {
+      Alert.alert('Please enter a question and answer');
+      return;
+    }
+
+    const newFlashCards = [...flashCards, { id: flashCards.length + 1, front: questionText, back: answerText }];
+
+    setFlashCards(newFlashCards);
+    onChangeQuestionText('');
+    onChangeAnswerText('');
+    await AsyncStorage.setItem('flashCards', JSON.stringify(newFlashCards));
+  }
+
+  const deleteFlashCard = async (id: number) => {
+    const newFlashCards = flashCards.filter(card => card.id !== id);
+    setFlashCards(newFlashCards);
+    await AsyncStorage.setItem('flashCards', JSON.stringify(newFlashCards));
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <SafeAreaView style={{ flex: 1, padding: 16 }}>
+
+      <TextInput
+        style={styles.input}
+        onChangeText={onChangeQuestionText}
+        value={questionText}
+        placeholder="Question"
+      />
+
+      <TextInput
+        style={styles.input}
+        onChangeText={onChangeAnswerText}
+        value={answerText}
+        placeholder="Answer"
+      />
+
+      <TouchableOpacity onPress={addFlashCard} style={styles.button}>
+        <Text style={styles.buttonText}>Add Flash Card</Text>
+      </TouchableOpacity>
+
+      <FlatList
+        data={flashCards}
+        keyExtractor={item => item.id.toString()}
+        renderItem={({ item }) => (
+          <FlashCard item={item} deleteFlashCard={deleteFlashCard} />
+        )}
+      />
+
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  flashCard: {
+    height: 200,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+    borderRadius: 10,
+    padding: 20,
+    backgroundColor: 'white',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  button: {
+    backgroundColor: 'blue',
+    padding: 10,
+    borderRadius: 5,
+    textAlign: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
+  input: {
+    height: 40,
+    margin: 12,
+    borderWidth: 1,
+    padding: 10,
+  }
 });
